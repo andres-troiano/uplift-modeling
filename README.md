@@ -1,385 +1,186 @@
-# Causal Uplift Modeling
-### Measuring Marketing Campaign ROI (Criteo Dataset)
+# Causal Uplift Modeling on the Criteo Advertising Benchmark
 
-## Overview
+Measuring advertising **incrementality**—how many conversions would not have occurred without the campaign—is a different problem from predicting who is likely to convert. Response models rank users by \(P(Y=1 \mid X)\); uplift models estimate the **incremental treatment effect** \(E[Y(1)-Y(0) \mid X]\), which is the quantity needed to allocate a limited treatment budget to users who are most influenced by the intervention.
 
-Marketing teams often ask: "How much of our sales lift was really caused by the campaign?", and "Which customers should we target next time?"
-Traditional analytics can only show correlation. This project uses causal inference to estimate the incremental impact of a digital advertising campaign, answering:
+This repository implements a causal analysis pipeline on the public **CRITEO-UPLIFTv2.1** advertising uplift benchmark. The currently supported empirical result is a full-population **average treatment effect (ATE)** of randomized **treatment assignment** on conversion and visit. Meta-learners and targeting metrics are present as exploratory prototypes and are not yet validated on an independent holdout.
 
-* What is the true Average Treatment Effect (ATE) of the campaign?
-* Which customer segments respond differently (heterogeneous treatment effects)?
-* How can uplift models guide smarter targeting strategies that maximize ROI?
+---
 
-Using the Criteo Uplift Prediction Dataset (13M+ users), we implement a full pipeline:
+## Dataset and experimental design
 
-1. Classical causal inference (naïve ATE, logistic regression, propensity scores).
-2. Heterogeneity analysis (CATE by feature bins).
-3. Causal machine learning (T-Learner, X-Learner).
-4. Evaluation with uplift/Qini curves.
+**Release:** [CRITEO-UPLIFTv2.1](https://huggingface.co/datasets/criteo/criteo-uplift) (Diemert et al., AdKDD 2018; v2 design discussed in [arXiv:2111.10106](https://arxiv.org/abs/2111.10106))
 
-**Key takeaway:** by targeting only the top decile of high-uplift users, we simulate ~177 additional conversions for the same spend — a **2–3× efficiency gain** over blanket targeting.
+| Attribute | Value |
+| --- | --- |
+| Observations | 13,979,592 |
+| Features | 12 anonymized numerical covariates (`f0`–`f11`) |
+| Treatment assignment rate | ≈ 85% |
+| Conversion rate | ≈ 0.292% |
+| Visit rate | ≈ 4.699% |
+| Outcomes | Binary `conversion`, `visit` |
+| Exposure | Binary `exposure` (actual ad exposure; distinct from assignment) |
 
+### Identification context
 
-## Setup
+The public file aggregates several advertiser incrementality tests in which a random subset of users is withheld from targeting. In v2, tests are **rebalanced to a common global treatment ratio** so that rows are closer to draws from a shared \(P_{X,Y,T}\). The intended public estimand is therefore a **benchmark assignment effect**, not the original advertisers’ live campaign ATEs.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+**Assignment vs exposure.** `treatment` records randomized eligibility / assignment. `exposure` records whether advertising was effectively delivered. Analyses in this project that report ATE use **assignment → outcome** (intent-to-treat style on the released labels).
 
-## Data
-Data source: [Criteo Uplift Prediction Dataset](https://ailab.criteo.com/criteo-uplift-prediction-dataset/). Please review the license and cite the dataset/paper accordingly.
+**Privacy processing.** Labels were subjected to **non-uniform negative sampling** so that original absolute incrementality cannot be recovered. Reported effects are meaningful for method benchmarking on the released distribution; they are **not** advertiser ROI and are **not** exposure effects.
 
-### Dataset description
+### Data preparation
 
-- Purpose: large-scale public dataset for evaluating uplift/causal response models in advertising.
-- Scale: millions of rows (raw CSV is several GB; Parquet recommended for iteration).
-- Columns used in this project (renamed/standardized in code):
-  - `treatment` (binary): 1 if exposed to the campaign, 0 otherwise.
-  - `conversion` (binary): 1 if converted, 0 otherwise. Often highly imbalanced.
-  - `f0` … `f11` (numeric): anonymized covariates used as features.
-- Files and formats:
-  - Raw: `.csv.gz` compressed file from the Criteo page.
-  - Extracted: `.csv` (very large; used only for one-time conversion).
-  - Optimized: `.parquet` (columnar, faster load/compute). Default path: `data/criteo-uplift-v2.1.parquet`.
-- Notes:
-  - The project expects the column names above. If your raw file uses different names, adjust in `pipeline.py` or during preparation.
-  - Outcomes are rare; confidence intervals and stratified subsampling can help with faster, stable iteration.
+Official compressed CSV is obtained from Hugging Face (`criteo-research-uplift-v2.1.csv.gz`), converted to Parquet without row filtering or deduplication, and stored locally under `data/official/` (gitignored). Aggregate provenance and baselines used for the results below are stored under `docs/stage_a_v1/`. Raw user-level files are not committed.
 
+---
 
-## Pipeline steps
+## Methodology
 
-- **prepare**: Downloads (if needed), extracts `.csv.gz`, and converts CSV → Parquet with optional chunked deduplication. Saves `data/criteo-uplift-v2.1.parquet`.
-- **balance**: Compares treatment vs control covariate distributions using KS tests; saves raw results and imbalance summary; generates feature and balance plots. Artifacts under `reports/balance/` and `reports/plots/{features,balance}/`.
-- **baseline**: Estimates ATE via naïve difference-in-means and logistic-regression-adjusted model. Saves `reports/baseline/baseline_results.csv` with ATE, SE, 95% CI, and group sizes.
-- **heterogeneity**: Computes CATE by binning features (quantiles) and estimating per-bin uplift with 95% CI; saves CSV and plots under `reports/heterogeneity/` and `reports/plots/heterogeneity/`.
-- **propensity**: Estimates propensity scores (logit or XGBoost) and computes ATE via IPW and nearest-neighbor matching; saves `reports/propensity/propensity_results.csv`.
-- **uplift**: Trains T-/X-learners (optional Causal Forest if available), outputs uplift and Qini curves, per-user uplift scores, Qini and uplift AUC, and incremental conversions at top-k%. Artifacts under `reports/uplift/` and `reports/plots/uplift/`.
-- **all**: Runs all steps in sequence. When `--subsample` is set, each step uses its own stratified subsample size for faster iteration.
+| Component | Status |
+| --- | --- |
+| Full-data difference-in-means ATE on official v2.1 | **Supported** (primary result) |
+| Constant-propensity IPW sanity check (\(e = N_t/N\)) | **Supported** as algebraic check only |
+| EDA / covariate balance diagnostics | Implemented (exploratory) |
+| Logistic adjustment, estimated propensity, IPW, matching | Implemented (exploratory; not re-run as supported results on the official full file) |
+| Bin-wise CATE / heterogeneity | Implemented (exploratory) |
+| T-Learner / X-Learner | Implemented as prototypes |
+| Holdout targeting / Qini policy evaluation | **Planned** |
 
-Run steps via `pipeline.py`:
+### Supported causal baseline
 
-```bash
-# Prepare data (download/extract/convert)
-python pipeline.py --step prepare
+Under randomized assignment in the released design, the population ATE is identified by the difference in mean outcomes between assigned and control units. Standard errors use a Wald interval under individual-level Bernoulli sampling variance for binary outcomes (same construction as the project’s difference-in-means helper).
 
-# Balance diagnostics (KS tests, summaries, plots)
-python pipeline.py --step balance --log-level INFO
+With known constant propensity equal to the empirical treatment share, Horvitz–Thompson IPW coincides with difference-in-means; agreement is used only as an implementation check, not as separate causal evidence.
 
-# Full run (no interactive plots; images saved under reports/plots/)
-python pipeline.py --step all --log-level INFO
+### Exploratory components
 
-# Optional: per-step stratified subsampling (faster dev runs)
-python pipeline.py --step all --subsample --log-level INFO
+Balance checks, regression adjustment, estimated-propensity IPW/matching, subgroup CATE, and T-/X-Learners exist under `src/` and `pipeline.py`. They illustrate a broader causal ML workflow but **have not been validated as supported findings on the official full-population release**, and uplift scoring has not been evaluated on an independent holdout. They should not be read as production targeting evidence.
 
-# Heterogeneity (CATE) only
-python pipeline.py --step heterogeneity --subsample --log-level INFO
+---
 
-# Propensity methods (IPW + Matching)
-python pipeline.py --step propensity --subsample --log-level INFO
+## Results
 
-# Uplift models (T-/X-learner, optional Causal Forest)
-python pipeline.py --step uplift --subsample --log-level INFO
-```
+Primary estimand: **benchmark-scale average effect of treatment assignment** on the privacy-processed outcomes in CRITEO-UPLIFTv2.1 (\(N = 13{,}979{,}592\); \(N_t = 11{,}882{,}655\), \(N_c = 2{,}096{,}937\)).
 
-Artifacts:
-- Baseline CSV: `reports/baseline/baseline_results.csv`
-- CSVs: `reports/balance/balance_results.csv`, `reports/balance/balance_summary.csv`
-- CATE CSV: `reports/heterogeneity/cate_results.csv`
-- Propensity CSV: `reports/propensity/propensity_results.csv`
-- Uplift: per-user scores `reports/uplift/uplift_scores_<method>.parquet`, summary `reports/uplift/uplift_results.csv`
-- Plots: `reports/plots/features/*.png`, `reports/plots/balance/*.png`, `reports/plots/heterogeneity/*.png`, `reports/plots/uplift/*.png`
+| Outcome | Treatment rate | Control rate | Absolute effect | Relative lift | 95% CI (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Conversion | 0.308946% | 0.193759% | +0.115187 pp | +59.45% | [0.10845, 0.12192] |
+| Visit | 4.85434% | 3.82010% | +1.03424 pp | +27.07% | [1.00556, 1.06292] |
 
-### Heterogeneity (CATE) details
+Artifacts: `docs/stage_a_v1/baseline_results.csv`, `conversion_baseline.json`, `visit_baseline.json`.
 
-- Binning: features are split into quartiles (or fewer bins if low cardinality). Numeric bin labels show interval endpoints rounded to 1 decimal (e.g., `(0.1, 2.3]`).
-- Estimation: uplift per bin is computed via difference-in-means (probability difference) with 95% Wald confidence intervals.
-- Outputs:
-  - CSV `reports/heterogeneity/cate_results.csv` includes: `feature`, `bin_label`, `bin_index`, `n_treat`, `n_control`, `p_treat`, `p_control`, `uplift`, `ci_low`, `ci_high` (floats rounded to 4 decimals).
-  - Plots under `reports/plots/heterogeneity/` show uplift by bin with error bars (95% CI) and grids enabled.
+**Interpretation.** These are assignment effects on the released benchmark distribution. They are not original advertiser campaign incrementality, not exposure effects, and not dollar ROI (cost and revenue are unavailable).
 
-### Propensity methods
+**Interval assumptions.** Confidence intervals assume independent individual-level sampling with binary outcomes and use a normal approximation (Wald). They do not account for unreleased multi-test clustering structure beyond what the v2 rebalancing already encodes in the public file.
 
-- Propensity score estimation via logistic regression (optionally XGBoost if installed).
-- Methods implemented:
-  - IPW: inverse probability weighting ATE with robust SE and 95% CI.
-  - Matching: nearest-neighbor (k=1 by default) on standardized features, ATE with SE and 95% CI.
-- Results saved to `reports/propensity/propensity_results.csv`.
+---
 
-### Uplift modeling
+## From causal estimation to targeting
 
-- T-Learner, X-Learner (optionally Causal Forest via CausalML if available).
-- Outputs:
-  - Per-user uplift scores: `reports/uplift/uplift_scores_<method>.parquet`.
-  - Curves: Uplift and Qini under `reports/plots/uplift/`.
-  - Summary: `reports/uplift/uplift_results.csv` with:
-    - `qini`, `uplift_auc` (model comparison)
-    - `incr_conv_top10`, `incr_conv_top20`, `incr_conv_top30` — incremental conversions when targeting the top 10/20/30% by predicted uplift. Computed as `N_treat * (p_treat - p_ctrl)` within each top-k% subgroup.
+When treatment is budget-constrained, ranking users by estimated conditional average treatment effect (CATE) / uplift can prioritize treatment toward units with the largest expected incremental response—unlike ranking by conversion propensity alone, which favors likely converters regardless of incrementality.
 
-Business interpretation: “If I only target the top-k% highest uplift users, how many extra conversions do I gain over control?”
+A complete targeting evaluation would compare, on a **held-out** sample and at fixed budget fractions:
 
-## Project Structure
+1. **Random** allocation  
+2. **Conventional response** modeling (\(P(Y=1 \mid X, T=1)\))  
+3. **T-Learner**  
+4. **X-Learner**
+
+Prototype T-/X-Learner code is in the repository. **Independent holdout evaluation, baseline policy comparisons, and uncertainty for policy metrics are planned and not reported here.**
+
+---
+
+## Repository architecture
+
 ```
 ├── data/
-├── notebooks/
-├── reports/
-│   ├── balance/
-│   │   ├── balance_results.csv
-│   │   └── balance_summary.csv
-│   ├── heterogeneity/
-│   │   └── cate_results.csv
-│   └── plots/
-│       ├── features/
-│       ├── balance/
-│       ├── heterogeneity/
-│       └── uplift/
+│   ├── official/          # Local official gz + clean Parquet (gitignored binaries)
+│   └── historical/        # Preserved legacy local artifacts (gitignored binaries)
+├── docs/
+│   └── stage_a_v1/        # Supported aggregate baseline + provenance
+├── notebooks/             # Exploratory EDA notebook
+├── reports/               # Exploratory experimental CSVs / plots
+├── scripts/
+│   └── stage_a_recover_and_baseline.py   # Official data → supported ATE
 ├── src/
-│   ├── eda/
-│   │   ├── balance.py
-│   │   └── visualize.py
-│   ├── estimation/
-│   │   ├── baseline.py
-│   │   ├── heterogeneity.py
-│   │   ├── propensity.py
-│   │   └── uplift.py
-│   └── etl/
-│       └── prepare_dataset.py
-├── pipeline.py
+│   ├── etl/               # Download / CSV → Parquet helpers
+│   ├── eda/               # Balance diagnostics & plotting
+│   └── estimation/        # Baseline, propensity, heterogeneity, uplift
+├── pipeline.py            # Multi-step exploratory CLI (paths / eval not fully aligned)
 ├── requirements.txt
 └── README.md
 ```
 
+**Functional today for the supported result:** `scripts/stage_a_recover_and_baseline.py` plus aggregates in `docs/stage_a_v1/`.
 
-# Results
+**Exploratory:** `pipeline.py` and modules under `src/estimation/` beyond difference-in-means. The multi-step CLI still expects legacy dataset paths and is not advertised as a turnkey end-to-end run on the official release.
 
-## 1. Balance Diagnostics
+---
 
-We compared treatment vs control covariate distributions using Kolmogorov–Smirnov (KS) tests. To go beyond raw test statistics, we defined a confounding risk level per feature:
+## Reproducibility and usage
 
-* **High** risk: Feature shows both notable imbalance (KS ≥ 0.01) and correlation with the outcome (|corr| ≥ 0.1).
-* **Moderate** risk: Feature shows either imbalance or correlation, but not both.
-* **Low** risk: Feature shows neither imbalance nor correlation.
+### Supported baseline (verified)
 
-This classification was implemented in `confounding_risk_table()`, which combines the KS statistics with correlations against the conversion label.
+The causal baseline was computed with a **project-local** virtualenv on **Python 3.9.6** using:
 
-**Findings:**
+`pandas==2.3.3`, `pyarrow==14.0`, `numpy==1.26`, `requests==2.31`, `tqdm==4.66`
 
-| Feature | KS Stat | p-value | Confounding Risk |
-| ------- | ------- | ------- | ---------------- |
-| f6      | 0.0497  | 0.0000  | Moderate         |
-| f8      | 0.0387  | 0.0000  | Moderate         |
-| f3      | 0.0307  | 0.0000  | Moderate         |
-| f9      | 0.0254  | 0.0000  | Moderate         |
-| f2      | 0.0185  | 0.0000  | Moderate         |
-| f0      | 0.0173  | 0.0000  | Moderate         |
-| f5      | 0.0111  | 0.0147  | Moderate         |
-| f7      | 0.0111  | 0.0147  | Moderate         |
-| f10     | 0.0087  | 0.0979  | Low              |
-| f4      | 0.0086  | 0.1029  | Low              |
-| f11     | 0.0030  | 0.9925  | Low              |
-| f1      | 0.0029  | 0.9968  | Low              |
+With [`uv`](https://github.com/astral-sh/uv) available:
 
+```bash
+uv venv .venv --python 3.9
+source .venv/bin/activate
+uv pip install pandas==2.3.3 pyarrow==14.0 numpy==1.26 requests==2.31 tqdm==4.66
 
-* We can see features classified as **Low risk**, suggesting good randomization.
-* Some features (notably f6, f8, f3) are **Moderate risk**, due to noticeable imbalance even if not strongly correlated with conversions.
-* No feature crossed both thresholds simultaneously, so **no High-risk confounders** were detected.
+mkdir -p data/official
+curl -L --fail -o data/official/criteo-research-uplift-v2.1.csv.gz \
+  "https://huggingface.co/datasets/criteo/criteo-uplift/resolve/main/criteo-research-uplift-v2.1.csv.gz"
 
-This means that randomization was largely successful. However, adjusting for moderate-risk features in downstream analyses (e.g. via propensity scores or uplift models) can further reduce residual bias, ensuring the campaign's uplift estimates are robust.
+# Optional integrity check (expected SHA256):
+# 2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc
+shasum -a 256 data/official/criteo-research-uplift-v2.1.csv.gz
 
-## 2. Baseline Causal Effect Estimates
-
-To establish a reference point, we estimated the Average Treatment Effect (ATE) using two approaches:
-
-### Methods
-
-* **Naïve difference in means (`diff_in_means`)**
-  Computes the raw conversion rate difference between treatment and control groups, with a Wald 95% CI.
-
-* **Logistic regression with covariates (`logistic_adjusted_ate`)**
-  Fits a model:
-
-  logit(P(conversion)) = β₀ + β_w · treatment + β_X · X
-
-  The treatment coefficient (β_w) is interpreted as the causal effect after adjusting for observed features. We report:
-
-  * **coef_w**: treatment coefficient (log-odds scale).
-  * **odds_ratio**: exponentiated coefficient.
-  * **ate_prob_diff**: approximate average probability difference (ATE on outcome scale).
-
-* *(Optional)* **CUPED adjustment (`cuped_adjustment`)** can be used if pre-treatment outcomes are available, to reduce variance via covariance adjustment.
-
-### Results
-
-| Method              | ATE (prob diff) | SE     | 95% CI            | n_treat | n_control | coef_w | Odds Ratio |
-| ------------------- | --------------- | ------ | ----------------- | ------- | --------- | ------ | ---------- |
-| Naïve diff-in-means | 0.0014          | 0.0001 | [0.0012, 0.0017]  | 835,377 | 164,623   | –      | –          |
-| Logistic adjusted   | 0.0009 (approx) | 0.0603 | [0.2158, 0.4523]* | 835,377 | 164,623   | 0.3341 | 1.397      |
-
-*95% CI shown here is for the log-odds coefficient; the corresponding probability-scale interval is narrower, but less straightforward to compute analytically.
-
-* **Naïve ATE**: The campaign increased conversions by about **0.14 percentage points** (from a baseline ~0.23% conversion rate, this is a relative lift of ~60%). With millions of users, this difference is highly statistically significant.
-* **Logistic adjusted ATE**: After adjusting for user features, the estimated effect drops slightly (~0.09 percentage points). The odds ratio of **1.40** indicates that treated users are ~40% more likely to convert than controls, holding covariates constant.
-* The wide CI in the logistic regression output (on the log-odds scale) reflects the fact that conversions are rare events, making coefficient estimates noisier. Still, the point estimates support a **positive and meaningful incremental effect** of the campaign.
-
-Even the simplest baseline comparison shows the campaign is effective. However, adjusted estimates suggest the effect is somewhat smaller after accounting for covariates — underlining the importance of **covariate adjustment** to avoid overstating ROI.
-
-
-## 3. Heterogeneous Treatment Effects (CATE)
-
-To investigate whether the campaign effect varies across user segments, we computed Conditional Average Treatment Effects (CATE) by binning each feature into quantiles and estimating uplift within each bin.
-
-### Methods
-
-* Features were binned into 4 quantiles (`pd.qcut` by default).
-* Within each bin, we estimated:
-  
-  uplift = P(conversion | treat=1) − P(conversion | treat=0)
-
-  along with a 95% Wald confidence interval.
-* Outputs were saved as both CSV (`reports/heterogeneity/cate_results.csv`) and per-feature plots (`reports/plots/heterogeneity/`).
-
-### Results (sample highlights)
-
-| Feature | Bin           | n_treat | n_control | p_treat | p_control | Uplift      | 95% CI            |
-| ------- | ------------- | ------- | --------- | ------- | --------- | ----------- | ----------------- |
-| **f0**  | (12.6, 21.8]  | 126k    | 23.9k     | 0.0066  | 0.0043    | **+0.0023** | [0.0014, 0.0033]  |
-| f0      | (24.4, 26.7]  | 62k     | 12.7k     | 0.0006  | 0.0006    | ~0.0        | [-0.0005, 0.0004] |
-| **f6**  | (-27.8, -7.3] | 66k     | 11.2k     | 0.0091  | 0.0058    | **+0.0033** | [0.0017, 0.0049]  |
-| f6      | (-3.3, 0.3]   | 115k    | 25.2k     | 0.0018  | 0.0014    | +0.0003     | [-0.0002, 0.0009] |
-| **f8**  | (3.6, 3.9]    | 66k     | 11.3k     | 0.0133  | 0.0100    | **+0.0033** | [0.0013, 0.0053]  |
-| f8      | (3.9, 4.0]    | 184k    | 38k       | 0.0003  | 0.0002    | +0.0001     | [-0.0001, 0.0002] |
-
-(full CSV [here](reports/heterogeneity/cate_results.csv))
-
-* **Strong uplift segments exist**. For example, users in lower ranges of **f6** or **f8** show incremental conversion lifts of ~0.3 percentage points — more than double the overall ATE.
-* **Flat/no effect bins**: Some bins (e.g. `f0` in (24.4, 26.7]) show negligible or zero uplift, suggesting these users are less influenced by the campaign.
-* **Implication for targeting**: By focusing spend on high-uplift segments (e.g. f6 low, f8 narrow bands), marketers could achieve substantially higher ROI.
-
-Not all users respond equally. While the global uplift is ~0.15pp, certain subgroups respond much more strongly, meaning **segment-level targeting could improve efficiency by 2–3×** compared to blanket campaigns.
-
-![CATE by f6](reports/plots/heterogeneity/cate_f6.png)
-
-
-## 4. Propensity-Based Causal Estimates
-
-To further reduce potential bias from residual imbalances, we estimated the ATE using propensity score methods.
-
-### Methods
-
-* **IPW (Inverse Probability Weighting)**
-
-  * Fit a logistic regression to estimate the probability of treatment given covariates:
-
-    e(X) = P(T=1 | X)
-    
-  * Weight treated users by 1 / e(X) and controls by 1 / (1 − e(X)).
-  * Provides an unbiased ATE estimate if the propensity model is correctly specified.
-
-* **Nearest-neighbor Matching**
-
-  * Standardized features and matched each treated user with the closest control(s), and vice versa.
-  * Computed ATE as the mean difference in outcomes across matched pairs.
-  * Uses (k=1) neighbor by default for tighter matches.
-
-### Results
-
-| Method       | ATE (prob diff) | SE     | 95% CI           | n_treat | n_control |
-| ------------ | --------------- | ------ | ---------------- | ------- | --------- |
-| **IPW**      | 0.0008          | 0.0002 | [0.0005, 0.0011] | 835,377 | 164,623   |
-| **Matching** | 0.0011          | 0.0002 | [0.0007, 0.0016] | 83,538  | 16,462    |
-
-
-* Both methods confirm a **positive campaign effect**, consistent with baseline estimates.
-* **IPW** is slightly more conservative (~0.08 percentage points lift).
-* **Matching** produces an estimate closer to the naïve ATE (~0.11 percentage points), suggesting that covariates did not introduce strong hidden bias.
-* Confidence intervals are tight and overlap across methods, supporting robustness.
-
-Even after adjusting for covariates via propensity methods, the incremental lift remains positive. This strengthens confidence that the observed effect is **causal rather than spurious**, meaning the campaign is indeed driving conversions.
-
-
-## 5. Uplift Modeling
-
-Finally, we applied **causal machine learning models** to estimate individualized treatment effects (uplift) and evaluate campaign targeting strategies.
-
-### Methods
-
-* **T-Learner**: trains separate models for treated vs. control users, then predicts uplift as the difference.
-* **X-Learner**: imputes treatment effects for each group and blends them using propensity weights.
-* *(Optional)* **Causal Forest**: to be added in the future.
-
-Each model outputs per-user **uplift scores**. We evaluate models using:
-
-* **Qini coefficient**: area under the Qini curve (higher = better targeting).
-* **Uplift AUC**: area under the uplift curve.
-* **Incremental conversions at top-k%**: extra conversions if targeting the top 10/20/30% of users ranked by predicted uplift.
-
-### Results
-
-| Method    | Qini      | Uplift AUC | incr@10% | incr@20% | incr@30% |
-| --------- | --------- | ---------- | -------- | -------- | -------- |
-| T-Learner | **234.3** | 0.0005     | **177**  | 219      | 226      |
-| X-Learner | 223.7     | 0.0004     | 145      | 196      | 215      |
-
-* Both uplift models identify **incremental conversions beyond average targeting**.
-* The **T-Learner performed slightly better** (higher Qini, more incremental conversions in top 10%).
-* The gain is most pronounced in the **top 10% segment** (177 extra conversions vs 145 for X-Learner).
-* Incremental benefit flattens as more users are targeted (diminishing returns).
-
-Instead of treating all users equally, **targeting only the top decile by uplift score yields ~177 additional conversions** compared to random targeting. This demonstrates the practical ROI of uplift modeling: the company could allocate budget more efficiently, focusing spend on the most responsive users.
-
-![t learner uplift curve](reports/plots/uplift/t_learner_uplift_curve.png)
-![t learner qini curve](reports/plots/uplift/t_learner_qini_curve.png)
-
-## Executive Summary & Recommendations
-
-**Findings:**
-
-* The campaign produced a **positive and statistically significant lift** in conversions:
-
-  * **Naïve ATE:** +0.14 percentage points (~60% relative increase).
-  * **Adjusted ATE:** +0.09 percentage points after covariate adjustment.
-* **No high-risk confounders** were detected; randomization was effective, with only moderate imbalances on a few features.
-* **Heterogeneity analysis** revealed that certain user segments (e.g., low ranges of features f6 and f8) experienced uplifts of **0.3pp+**, more than double the global average.
-* **Uplift modeling** (T-Learner, X-Learner) showed that **precision targeting** outperforms blanket campaigns:
-
-  * Targeting only the **top 10% uplift users** yields ~**177 incremental conversions**, compared to ~145 for the X-Learner.
-  * Incremental benefit flattens at 20–30%, highlighting **diminishing returns**.
-
-**Business Implications:**
-
-* **Smarter targeting = higher ROI.** By reallocating spend to the top decile of high-uplift users, the advertiser could achieve **2–3× greater efficiency** compared to uniform targeting.
-* **Segment-level insights** can inform personalized campaigns: avoid low- or zero-uplift segments to prevent wasted impressions.
-* **Robustness checks (propensity/IPW/matching)** confirm that the observed lift is **causal**, not just correlation.
-
-**Recommendations:**
-
-1. **Adopt uplift-based targeting** to prioritize users most responsive to ads.
-2. **Design future campaigns with A/B testing or randomized holdouts** to ensure unbiased incrementality measurement.
-3. **Invest in segment-specific creative/strategies** for high-response groups (e.g., f6 low, f8 narrow bins).
-4. **Scale with ML-based uplift models** to automate targeting and continuously optimize ROI.
-
-
-## Future work
-
-- Causal Forests / Double ML (EconML).
-- CUPED adjustment (variance reduction).
-- Dashboard (Streamlit) for exploring uplift by segment.
-
-
-## Citation
-If you use this dataset, please cite:
-
-Diemert, E., Betlei, A., Renaudin, C., & Amini, M.-R. (2018). A Large Scale Benchmark for Uplift Modeling. AdKDD 2018.
-
-BibTeX:
-
+python scripts/stage_a_recover_and_baseline.py
 ```
+
+The script writes a clean Parquet under `data/official/` and recomputes aggregate ATE outputs (default script output directory: `reports/stage_a_v1/`). The numerical results reported above match the aggregates in `docs/stage_a_v1/`.
+
+Do **not** commit raw CSV/Parquet user-level files.
+
+### Full project dependencies
+
+`requirements.txt` lists a broader stack (visualization, scikit-learn, statsmodels, etc.) used by exploratory modules. That full pin set is **not** required for the supported baseline and may need a newer Python than 3.9 for some packages (e.g. recent SciPy). Prefer `uv` to create an isolated environment when extending beyond the baseline workflow.
+
+---
+
+## Limitations and future work
+
+- Absolute effects are **benchmark-specific** and distorted by privacy sampling; they are not live-campaign ROI.
+- Conversions are rare and the design is treatment-heavy (~85% assigned), which affects precision and modeling difficulty.
+- Heterogeneity analysis and uplift meta-learners remain **exploratory**.
+- **Independent holdout** evaluation of targeting policies is not yet completed.
+- Comparisons against random and response baselines, with uncertainty for policy metrics, are pending.
+- Cost and revenue data needed for monetary ROI are unavailable in the public release.
+
+**Planned directions:** holdout train/validation/test uplift evaluation; corrected and carefully validated meta-learner comparisons; optional stronger base learners and uncertainty quantification for ranking metrics—without treating absolute benchmark ATEs as advertiser business truth.
+
+---
+
+## References
+
+1. Diemert, E., Betlei, A., Renaudin, C., & Amini, M.-R. (2018). *A Large Scale Benchmark for Uplift Modeling*. AdKDD 2018 Workshop (in conjunction with KDD 2018). [PDF](http://papers.adkdd.org/2018/papers/adkdd18-diemert-large-scale.pdf)
+
+2. Diemert, E., et al. (2021). *A Large Scale Benchmark for Individual Treatment Effect Prediction and Uplift Modeling*. [arXiv:2111.10106](https://arxiv.org/abs/2111.10106) (CRITEO-UPLIFTv2 design and evaluation discussion).
+
+3. Dataset card: [Hugging Face — `criteo/criteo-uplift`](https://huggingface.co/datasets/criteo/criteo-uplift)
+
+4. Künzel, S. R., Sekhon, J. S., Bickel, P. J., & Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. *Proceedings of the National Academy of Sciences*, 116(10), 4156–4165. [doi:10.1073/pnas.1804597116](https://doi.org/10.1073/pnas.1804597116)
+
+```bibtex
 @inproceedings{Diemert2018,
-  author = {{Diemert Eustache, Betlei Artem} and Renaudin, Christophe and Massih-Reza, Amini},
-  title = {A Large Scale Benchmark for Uplift Modeling},
-  publisher = {ACM},
-  booktitle = {Proceedings of the AdKDD and TargetAd Workshop, KDD, London, United Kingdom, August, 20, 2018},
-  year = {2018}
+  author    = {Diemert, Eustache and Betlei, Artem and Renaudin, Christophe and Amini, Massih-Reza},
+  title     = {A Large Scale Benchmark for Uplift Modeling},
+  booktitle = {Proceedings of the AdKDD and TargetAd Workshop, KDD},
+  year      = {2018}
 }
 ```

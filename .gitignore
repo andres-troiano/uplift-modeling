@@ -47,18 +47,12 @@ Thumbs.db
 *.log
 
 # Data artifacts (large files not for version control)
-data/**/*.csv
-data/**/*.csv.gz
-data/**/*.tsv
-data/**/*.parquet
-data/**/*.feather
-data/**/*.jsonl
-data/**/*.zip
-data/**/*.xz
-data/**/*.zst
+data/
 
 # Reports/outputs (optional)
 reports/**/*.html
 reports/**/*.pdf
 #reports/**/*.png
 reports/**/*.svg
+
+docs/
