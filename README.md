@@ -63,6 +63,8 @@ G(\pi_k)=\frac1n\sum_i \pi_k(X_i) Z_i.
 
 Budgets \(k\in\{0.1,0.2,0.3\}\). X-Learner uses the canonical blend \(\tau=e\tau_0+(1-e)\tau_1\). Paired 95% CIs use per-observation contributions \((\pi_a-\pi_b)Z\) (vs random: \(kZ\)) and are **conditional on fitted models and realized masks**; they are pointwise and not multiplicity-adjusted. Non-significance does not imply equivalence. Area-vs-random is descriptive unless uncertainty for area differences is estimated.
 
+**Propensity note.** The public file’s marginal assignment rate is ≈85%, but score-selected top strata show **higher empirical treatment prevalence** (often \(z\gg 3\) vs Bernoulli 0.85). Primary metrics still use HT with constant \(e=0.85\). A descriptive sensitivity using \(k\times\) within-selection difference-in-means leaves **policy rankings unchanged** (`reports/holdout_v1/sensitivity/`); it does not prove absence of residual \(T\)–\(X\) dependence inside those strata.
+
 ### Exploratory components
 
 Balance checks, regression adjustment, estimated-propensity IPW/matching, and the legacy in-sample uplift path under `pipeline.py` remain exploratory. They should not be read as production targeting evidence.
@@ -99,7 +101,7 @@ Same official population; train 500,000 / test 2,000,000; budgets 10–30%. Metr
 
 Artifacts: `reports/holdout_v1/`; narrative: `docs/stage_b_holdout_report.md`.
 
-**Interpretation.** All scored policies beat random. On conversion, logistic uplift learners do **not** beat response modeling. On visit, X-Learner leads on point estimates / area-vs-random; the X−response gap is significant at 10% but not at 20–30% (non-significance ≠ equivalence). Values are benchmark assignment effects on privacy-processed labels—not revenue or ROI. Use `scripts/stage_b_holdout_benchmark.py` / `src/estimation/holdout.py` for the validated protocol—not the legacy in-sample `pipeline.py` / `uplift.py` path.
+**Interpretation.** All scored policies beat random. On conversion, logistic uplift learners do **not** beat response modeling. On visit, X-Learner leads on point estimates / area-vs-random; the X−response gap is significant at 10% but not at 20–30% (non-significance ≠ equivalence). These are **benchmark ranking** results on privacy-processed labels under a fixed evaluation protocol—not revenue/ROI, and not a claim that constant \(e(x)=0.85\) holds inside score-selected segments. Use `scripts/stage_b_holdout_benchmark.py` / `src/estimation/holdout.py` for the validated protocol—not the legacy in-sample `pipeline.py` / `uplift.py` path.
 
 ---
 
@@ -204,6 +206,7 @@ Do **not** commit raw CSV/Parquet user-level files or row-level scores.
 - Conversions are rare and the design is treatment-heavy (~85% assigned), which affects precision and modeling difficulty.
 - Supported uplift comparison uses fixed logistic/Ridge learners without hyperparameter tuning or cross-fitting.
 - Policy-difference CIs are conditional on fitted models (no training variability), pointwise, and not multiplicity-adjusted; non-significance ≠ equivalence.
+- Score-selected subgroups can deviate from the marginal 85% treatment rate; HT with \(e=0.85\) then differs from within-selection DIM (rankings are robust in the sensitivity check).
 - Cost and revenue data needed for monetary ROI are unavailable in the public release.
 
 **Possible extensions** (out of scope for the supported results): stronger base learners, estimated propensity, cross-fitting, and richer uncertainty—without treating absolute benchmark ATEs as advertiser business truth.

@@ -1,0 +1,7 @@
+outcome,budget,order_ht,order_normalized,ranking_changed,best_ht,best_normalized
+conversion,0.1,"['response', 'x_learner', 't_learner']","['response', 'x_learner', 't_learner']",False,response,response
+conversion,0.2,"['response', 'x_learner', 't_learner']","['response', 'x_learner', 't_learner']",False,response,response
+conversion,0.3,"['response', 'x_learner', 't_learner']","['response', 'x_learner', 't_learner']",False,response,response
+visit,0.1,"['x_learner', 'response', 't_learner']","['x_learner', 'response', 't_learner']",False,x_learner,x_learner
+visit,0.2,"['x_learner', 'response', 't_learner']","['x_learner', 'response', 't_learner']",False,x_learner,x_learner
+visit,0.3,"['response', 'x_learner', 't_learner']","['response', 'x_learner', 't_learner']",False,response,response
