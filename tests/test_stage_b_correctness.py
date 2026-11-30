@@ -149,6 +149,23 @@ class TestPolicyMetrics(unittest.TestCase):
         # lexsort((ties, -scores)): primary -scores, secondary ties ascending
         np.testing.assert_array_equal(order[:2], np.array([1, 0]))
 
+    def test_ranking_primary_score_desc_with_index_tiebreak(self) -> None:
+        """Explicit check: scores primary (desc); row index only breaks ties."""
+        # Deliberately unordered positions; two tied top scores; low score first in array
+        scores = np.array([0.2, 0.9, 0.4, 0.9, 0.1])
+        row_index = np.array([50, 40, 10, 20, 99])
+        order = ranking_order(scores, row_index)
+        # Top: both score 0.9 — smaller row_index first → idx 3 (20) then idx 1 (40)
+        np.testing.assert_array_equal(order, np.array([3, 1, 2, 0, 4]))
+        # Wrong NumPy key order (as once mis-documented) must not be used
+        wrong = np.lexsort((-scores, row_index))
+        self.assertFalse(np.array_equal(order, wrong))
+        # Top-40% mask must be the two highest scores
+        mask = selection_mask(scores, 0.4, row_index)
+        np.testing.assert_array_equal(np.where(mask)[0], np.array([1, 3]))
+        self.assertTrue(mask[3] and mask[1])
+        self.assertFalse(mask[0] or mask[2] or mask[4])
+
 
 class TestSyntheticExperiment(unittest.TestCase):
     def test_metric_behavior_on_synthetic_rct(self) -> None:

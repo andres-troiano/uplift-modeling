@@ -96,7 +96,11 @@ def analytical_random_value(mean_z: float, budget: float) -> float:
 
 
 def ranking_order(scores: np.ndarray, tie_keys: np.ndarray) -> np.ndarray:
-    """Descending score order with deterministic ties via ascending tie_keys."""
+    """Descending score order with deterministic ties via ascending tie_keys.
+
+    NumPy ``lexsort`` uses the *last* key as primary, so the call is
+    ``np.lexsort((tie_keys, -scores))`` — not ``((-scores, tie_keys))``.
+    """
     scores = np.asarray(scores, dtype=np.float64)
     tie_keys = np.asarray(tie_keys)
     return np.lexsort((tie_keys, -scores))

@@ -29,7 +29,7 @@
     ],
     "seed": 42,
     "test_n": 2000000,
-    "tie_breaking": "lexsort((-scores, row_index))",
+    "tie_breaking": "np.lexsort((row_index, -scores))  # last key primary",
     "train_n": 500000,
     "uncertainty": "Paired normal CI on mean(\u03c0_a Z - \u03c0_b Z), conditional on fitted models and realized selection masks; excludes training variability."
   }

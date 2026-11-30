@@ -440,7 +440,7 @@ def main() -> int:
             "budgets": list(DEFAULT_BUDGETS),
             "e": BENCHMARK_E,
             "features": FEATURE_COLS,
-            "tie_breaking": "lexsort((-scores, row_index))",
+            "tie_breaking": "np.lexsort((row_index, -scores))  # last key primary",
             "estimand": (
                 "Benchmark-scale incremental value of assignment-targeting policies "
                 "on privacy-processed labels; not advertiser ROI or exposure effects."
