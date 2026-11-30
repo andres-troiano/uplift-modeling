@@ -1,0 +1,36 @@
+{
+  "frozen_before_test_metrics": true,
+  "models": {
+    "response": "P(Y=1|X,T=1) logistic from T-Learner",
+    "t_learner": "logistic mu1 - mu0",
+    "x_learner": "logistic stage-1 + Ridge stage-2; tau=e*tau0+(1-e)*tau1 with e=0.85"
+  },
+  "protocol": {
+    "budgets": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "e": 0.85,
+    "estimand": "Benchmark-scale incremental value of assignment-targeting policies on privacy-processed labels; not advertiser ROI or exposure effects.",
+    "features": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "seed": 42,
+    "test_n": 2000000,
+    "tie_breaking": "lexsort((-scores, row_index))",
+    "train_n": 500000,
+    "uncertainty": "Paired normal CI on mean(\u03c0_a Z - \u03c0_b Z), conditional on fitted models and realized selection masks; excludes training variability."
+  }
+}

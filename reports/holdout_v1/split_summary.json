@@ -1,0 +1,53 @@
+{
+  "benchmark_e": 0.85,
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "disjoint": true,
+  "feature_cols": [
+    "f0",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11"
+  ],
+  "forbidden_excluded": [
+    "treatment",
+    "conversion",
+    "visit",
+    "exposure"
+  ],
+  "n_population": 13979592,
+  "outcomes": [
+    "conversion",
+    "visit"
+  ],
+  "parquet": "data/official/criteo-uplift-v2.1.official.parquet",
+  "seed": 42,
+  "test_conversion_positives": 5823,
+  "test_conversion_rate": 0.0029115,
+  "test_exposure_rate": 0.030626,
+  "test_n": 2000000,
+  "test_n_control": 299632,
+  "test_n_treat": 1700368,
+  "test_treatment_rate": 0.850184,
+  "test_visit_positives": 93618,
+  "test_visit_rate": 0.046809,
+  "train_conversion_positives": 1405,
+  "train_conversion_rate": 0.00281,
+  "train_n": 500000,
+  "train_n_control": 75015,
+  "train_n_treat": 424985,
+  "train_treatment_rate": 0.84997,
+  "train_visit_positives": 23481,
+  "train_visit_rate": 0.046962
+}

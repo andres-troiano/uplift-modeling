@@ -1,0 +1,187 @@
+{
+  "outcomes": {
+    "conversion": {
+      "mean_ipw_pseudo_outcome": 0.0011507843137254876,
+      "outcome": "conversion",
+      "policy_values_budget_20": [
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.00023015686274509753,
+          "g_per_selected": 0.0011507843137254876,
+          "g_population_total": 460.31372549019505,
+          "gain_vs_random": 0.0,
+          "gain_vs_response": NaN,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "random_analytical"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.0010650980392156867,
+          "g_per_selected": 0.0053254901960784334,
+          "g_population_total": 2130.1960784313733,
+          "gain_vs_random": 0.0008349411764705892,
+          "gain_vs_response": 0.0,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "response"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.0009539215686274509,
+          "g_per_selected": 0.004769607843137255,
+          "g_population_total": 1907.8431372549019,
+          "gain_vs_random": 0.0007237647058823534,
+          "gain_vs_response": -0.00011117647058823575,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "t_learner"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.0010266666666666668,
+          "g_per_selected": 0.0051333333333333335,
+          "g_population_total": 2053.3333333333335,
+          "gain_vs_random": 0.0007965098039215693,
+          "gain_vs_response": -3.843137254901986e-05,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "x_learner"
+        }
+      ],
+      "random_perm_sanity_budget_20": {
+        "abs_diff": 1.670588235294144e-05,
+        "analytical": 0.00023015686274509753,
+        "note": "Permutation is an implementation sanity check; analytical random is primary.",
+        "seeded_permutation": 0.00024686274509803897
+      },
+      "response_policy": "rank by mu1 = P(Y=1 | X, T=1) from T-Learner treated model",
+      "runtime_seconds": 8.987941374994989,
+      "t_learner": {
+        "base": "LogisticRegression(max_iter=1000, solver=lbfgs)",
+        "formula": "tau = mu1 - mu0"
+      },
+      "test_arm_summary": {
+        "n": 2000000,
+        "n_control": 299632,
+        "n_treat": 1700368,
+        "outcome_count_control": 580,
+        "outcome_count_treat": 5243,
+        "outcome_rate": 0.0029115,
+        "outcome_rate_control": 0.0019357078015699257,
+        "outcome_rate_treat": 0.003083450170786559,
+        "treatment_rate": 0.850184
+      },
+      "train_arm_summary": {
+        "n": 500000,
+        "n_control": 75015,
+        "n_treat": 424985,
+        "outcome_count_control": 138,
+        "outcome_count_treat": 1267,
+        "outcome_rate": 0.00281,
+        "outcome_rate_control": 0.001839632073585283,
+        "outcome_rate_treat": 0.002981281692295022,
+        "treatment_rate": 0.84997
+      },
+      "x_learner": {
+        "blend": "tau = e * tau0 + (1 - e) * tau1",
+        "e": 0.85,
+        "reused_t_learner_outcome_models": true,
+        "stage1": "LogisticRegression(max_iter=1000, solver=lbfgs)",
+        "stage2": "Ridge(alpha=1.0)"
+      }
+    },
+    "visit": {
+      "mean_ipw_pseudo_outcome": 0.010551764705882363,
+      "outcome": "visit",
+      "policy_values_budget_20": [
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.0021103529411764725,
+          "g_per_selected": 0.010551764705882363,
+          "g_population_total": 4220.705882352945,
+          "gain_vs_random": 0.0,
+          "gain_vs_response": NaN,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "random_analytical"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.009563529411764703,
+          "g_per_selected": 0.04781764705882351,
+          "g_population_total": 19127.058823529405,
+          "gain_vs_random": 0.0074531764705882304,
+          "gain_vs_response": 0.0,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "response"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.008328431372549017,
+          "g_per_selected": 0.04164215686274509,
+          "g_population_total": 16656.862745098035,
+          "gain_vs_random": 0.006218078431372544,
+          "gain_vs_response": -0.0012350980392156867,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "t_learner"
+        },
+        {
+          "budget": 0.2,
+          "g_per_eligible": 0.009742549019607845,
+          "g_per_selected": 0.048712745098039224,
+          "g_population_total": 19485.09803921569,
+          "gain_vs_random": 0.007632196078431372,
+          "gain_vs_response": 0.00017901960784314115,
+          "n_eligible": 2000000,
+          "n_selected": 400000,
+          "policy": "x_learner"
+        }
+      ],
+      "random_perm_sanity_budget_20": {
+        "abs_diff": 0.00014709803921568584,
+        "analytical": 0.0021103529411764725,
+        "note": "Permutation is an implementation sanity check; analytical random is primary.",
+        "seeded_permutation": 0.0022574509803921583
+      },
+      "response_policy": "rank by mu1 = P(Y=1 | X, T=1) from T-Learner treated model",
+      "runtime_seconds": 14.543281709004077,
+      "t_learner": {
+        "base": "LogisticRegression(max_iter=1000, solver=lbfgs)",
+        "formula": "tau = mu1 - mu0"
+      },
+      "test_arm_summary": {
+        "n": 2000000,
+        "n_control": 299632,
+        "n_treat": 1700368,
+        "outcome_count_control": 11352,
+        "outcome_count_treat": 82266,
+        "outcome_rate": 0.046809,
+        "outcome_rate_control": 0.037886474074865166,
+        "outcome_rate_treat": 0.04838129157923461,
+        "treatment_rate": 0.850184
+      },
+      "train_arm_summary": {
+        "n": 500000,
+        "n_control": 75015,
+        "n_treat": 424985,
+        "outcome_count_control": 2804,
+        "outcome_count_treat": 20677,
+        "outcome_rate": 0.046962,
+        "outcome_rate_control": 0.03737919082850097,
+        "outcome_rate_treat": 0.04865348188759603,
+        "treatment_rate": 0.84997
+      },
+      "x_learner": {
+        "blend": "tau = e * tau0 + (1 - e) * tau1",
+        "e": 0.85,
+        "reused_t_learner_outcome_models": true,
+        "stage1": "LogisticRegression(max_iter=1000, solver=lbfgs)",
+        "stage2": "Ridge(alpha=1.0)"
+      }
+    }
+  },
+  "total_runtime_seconds": 28.868595624997397
+}
