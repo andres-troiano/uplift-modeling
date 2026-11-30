@@ -1,0 +1,409 @@
+{
+  "dim_full_holdout": 0.0012297432485806517,
+  "estimator": "Horvitz-Thompson IPW with constant e=0.85 (primary); normalized k*DIM descriptive",
+  "fit_notes": {
+    "lgbm": {
+      "family": "lgbm",
+      "note_x_both_stages_changed": "For LightGBM, both X-Learner stages use nonlinear models; performance differences vs linear cannot be attributed to either stage alone.",
+      "response_reuses_t_mu1": true,
+      "t_learner": {
+        "family": "lgbm",
+        "m0": {
+          "best_iteration": null,
+          "n_estimators": 200,
+          "num_trees": 200,
+          "params": {
+            "boosting_type": "gbdt",
+            "class_weight": null,
+            "colsample_bytree": 1.0,
+            "deterministic": true,
+            "force_row_wise": true,
+            "importance_type": "split",
+            "learning_rate": 0.05,
+            "max_depth": -1,
+            "min_child_samples": 200,
+            "min_child_weight": 0.001,
+            "min_split_gain": 0.0,
+            "n_estimators": 200,
+            "n_jobs": 4,
+            "num_leaves": 15,
+            "objective": "binary",
+            "random_state": 42,
+            "reg_alpha": 0.0,
+            "reg_lambda": 5.0,
+            "subsample": 1.0,
+            "subsample_for_bin": 200000,
+            "subsample_freq": 0,
+            "verbosity": -1
+          },
+          "type": "LGBMClassifier"
+        },
+        "m1": {
+          "best_iteration": null,
+          "n_estimators": 200,
+          "num_trees": 200,
+          "params": {
+            "boosting_type": "gbdt",
+            "class_weight": null,
+            "colsample_bytree": 1.0,
+            "deterministic": true,
+            "force_row_wise": true,
+            "importance_type": "split",
+            "learning_rate": 0.05,
+            "max_depth": -1,
+            "min_child_samples": 200,
+            "min_child_weight": 0.001,
+            "min_split_gain": 0.0,
+            "n_estimators": 200,
+            "n_jobs": 4,
+            "num_leaves": 15,
+            "objective": "binary",
+            "random_state": 42,
+            "reg_alpha": 0.0,
+            "reg_lambda": 5.0,
+            "subsample": 1.0,
+            "subsample_for_bin": 200000,
+            "subsample_freq": 0,
+            "verbosity": -1
+          },
+          "type": "LGBMClassifier"
+        },
+        "n_control": 75015,
+        "n_treat": 424985
+      },
+      "x_learner": {
+        "d0_mean": 0.0008287732139777505,
+        "d1_mean": 0.0011505984952455948,
+        "e": 0.85,
+        "family": "lgbm",
+        "reused_t_models": true,
+        "tau0": {
+          "best_iteration": null,
+          "n_estimators": 200,
+          "num_trees": 200,
+          "params": {
+            "boosting_type": "gbdt",
+            "class_weight": null,
+            "colsample_bytree": 1.0,
+            "deterministic": true,
+            "force_row_wise": true,
+            "importance_type": "split",
+            "learning_rate": 0.05,
+            "max_depth": -1,
+            "min_child_samples": 200,
+            "min_child_weight": 0.001,
+            "min_split_gain": 0.0,
+            "n_estimators": 200,
+            "n_jobs": 4,
+            "num_leaves": 15,
+            "objective": "regression",
+            "random_state": 42,
+            "reg_alpha": 0.0,
+            "reg_lambda": 5.0,
+            "subsample": 1.0,
+            "subsample_for_bin": 200000,
+            "subsample_freq": 0,
+            "verbosity": -1
+          },
+          "type": "LGBMRegressor"
+        },
+        "tau1": {
+          "best_iteration": null,
+          "n_estimators": 200,
+          "num_trees": 200,
+          "params": {
+            "boosting_type": "gbdt",
+            "class_weight": null,
+            "colsample_bytree": 1.0,
+            "deterministic": true,
+            "force_row_wise": true,
+            "importance_type": "split",
+            "learning_rate": 0.05,
+            "max_depth": -1,
+            "min_child_samples": 200,
+            "min_child_weight": 0.001,
+            "min_split_gain": 0.0,
+            "n_estimators": 200,
+            "n_jobs": 4,
+            "num_leaves": 15,
+            "objective": "regression",
+            "random_state": 42,
+            "reg_alpha": 0.0,
+            "reg_lambda": 5.0,
+            "subsample": 1.0,
+            "subsample_for_bin": 200000,
+            "subsample_freq": 0,
+            "verbosity": -1
+          },
+          "type": "LGBMRegressor"
+        }
+      },
+      "x_reuses_t_outcome_models": true
+    },
+    "linear": {
+      "family": "linear",
+      "note_x_both_stages_changed": "For LightGBM, both X-Learner stages use nonlinear models; performance differences vs linear cannot be attributed to either stage alone.",
+      "response_reuses_t_mu1": true,
+      "t_learner": {
+        "family": "linear",
+        "m0": {
+          "params": {
+            "C": 1.0,
+            "class_weight": null,
+            "dual": false,
+            "fit_intercept": true,
+            "intercept_scaling": 1,
+            "l1_ratio": null,
+            "max_iter": 1000,
+            "multi_class": "deprecated",
+            "n_jobs": null,
+            "penalty": "l2",
+            "random_state": null,
+            "solver": "lbfgs",
+            "tol": 0.0001,
+            "verbose": 0,
+            "warm_start": false
+          },
+          "type": "LogisticRegression"
+        },
+        "m1": {
+          "params": {
+            "C": 1.0,
+            "class_weight": null,
+            "dual": false,
+            "fit_intercept": true,
+            "intercept_scaling": 1,
+            "l1_ratio": null,
+            "max_iter": 1000,
+            "multi_class": "deprecated",
+            "n_jobs": null,
+            "penalty": "l2",
+            "random_state": null,
+            "solver": "lbfgs",
+            "tol": 0.0001,
+            "verbose": 0,
+            "warm_start": false
+          },
+          "type": "LogisticRegression"
+        },
+        "n_control": 75015,
+        "n_treat": 424985
+      },
+      "x_learner": {
+        "d0_mean": 0.0008735601265942001,
+        "d1_mean": 0.0009740738791964674,
+        "e": 0.85,
+        "family": "linear",
+        "reused_t_models": true,
+        "tau0": {
+          "params": {
+            "alpha": 1.0,
+            "copy_X": true,
+            "fit_intercept": true,
+            "max_iter": null,
+            "positive": false,
+            "random_state": null,
+            "solver": "auto",
+            "tol": 0.0001
+          },
+          "type": "Ridge"
+        },
+        "tau1": {
+          "params": {
+            "alpha": 1.0,
+            "copy_X": true,
+            "fit_intercept": true,
+            "max_iter": null,
+            "positive": false,
+            "random_state": null,
+            "solver": "auto",
+            "tol": 0.0001
+          },
+          "type": "Ridge"
+        }
+      },
+      "x_reuses_t_outcome_models": true
+    }
+  },
+  "incrementality_capture_denominator_usable": true,
+  "mean_ipw_pseudo_outcome": 0.0012360784313725478,
+  "outcome": "conversion",
+  "policy_values_budget_20": [
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.00024721568627450956,
+      "g_per_selected": 0.0012360784313725478,
+      "g_population_total": 494.4313725490191,
+      "gain_vs_random": 0.0,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "random_analytical"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0011086274509803933,
+      "g_per_selected": 0.005543137254901966,
+      "g_population_total": 2217.2549019607864,
+      "gain_vs_random": 0.0008614117647058838,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "response_logistic"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0009703921568627453,
+      "g_per_selected": 0.004851960784313727,
+      "g_population_total": 1940.7843137254906,
+      "gain_vs_random": 0.0007231764705882358,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "t_learner_logistic"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0011172549019607843,
+      "g_per_selected": 0.005586274509803922,
+      "g_population_total": 2234.5098039215686,
+      "gain_vs_random": 0.0008700392156862748,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "x_learner_linear"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0011523529411764702,
+      "g_per_selected": 0.005761764705882352,
+      "g_population_total": 2304.7058823529405,
+      "gain_vs_random": 0.0009051372549019607,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "response_lgbm"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0008633333333333321,
+      "g_per_selected": 0.00431666666666666,
+      "g_population_total": 1726.666666666664,
+      "gain_vs_random": 0.0006161176470588225,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "t_learner_lgbm"
+    },
+    {
+      "budget": 0.2,
+      "g_per_eligible": 0.0009250980392156869,
+      "g_per_selected": 0.004625490196078434,
+      "g_population_total": 1850.1960784313737,
+      "gain_vs_random": 0.0006778823529411772,
+      "gain_vs_response": NaN,
+      "n_eligible": 2000000,
+      "n_selected": 400000,
+      "policy": "x_learner_lgbm"
+    }
+  ],
+  "ranking_sensitivity": [
+    {
+      "best_ht": "response_logistic",
+      "best_normalized": "response_logistic",
+      "budget": 0.1,
+      "order_ht": [
+        "response_logistic",
+        "response_lgbm",
+        "x_learner_linear",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "order_normalized": [
+        "response_logistic",
+        "x_learner_linear",
+        "response_lgbm",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "outcome": "conversion",
+      "ranking_changed": true
+    },
+    {
+      "best_ht": "response_lgbm",
+      "best_normalized": "response_lgbm",
+      "budget": 0.2,
+      "order_ht": [
+        "response_lgbm",
+        "x_learner_linear",
+        "response_logistic",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "order_normalized": [
+        "response_lgbm",
+        "x_learner_linear",
+        "response_logistic",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "outcome": "conversion",
+      "ranking_changed": false
+    },
+    {
+      "best_ht": "response_lgbm",
+      "best_normalized": "response_lgbm",
+      "budget": 0.3,
+      "order_ht": [
+        "response_lgbm",
+        "x_learner_linear",
+        "response_logistic",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "order_normalized": [
+        "response_lgbm",
+        "x_learner_linear",
+        "response_logistic",
+        "t_learner_logistic",
+        "x_learner_lgbm",
+        "t_learner_lgbm"
+      ],
+      "outcome": "conversion",
+      "ranking_changed": false
+    }
+  ],
+  "runtime_seconds": {
+    "evaluation": 23.416047874998185,
+    "total": 39.00554008399922,
+    "train_and_infer": 14.640910875001282
+  },
+  "test_arm_summary": {
+    "n": 2000000,
+    "n_control": 299213,
+    "n_treat": 1700787,
+    "outcome_count_control": 559,
+    "outcome_count_treat": 5269,
+    "outcome_rate": 0.002914,
+    "outcome_rate_control": 0.0018682343347381297,
+    "outcome_rate_treat": 0.0030979775833187813,
+    "treatment_rate": 0.8503935
+  },
+  "train_arm_summary": {
+    "n": 500000,
+    "n_control": 75015,
+    "n_treat": 424985,
+    "outcome_count_control": 138,
+    "outcome_count_treat": 1267,
+    "outcome_rate": 0.00281,
+    "outcome_rate_control": 0.001839632073585283,
+    "outcome_rate_treat": 0.002981281692295022,
+    "treatment_rate": 0.84997
+  },
+  "warnings": []
+}

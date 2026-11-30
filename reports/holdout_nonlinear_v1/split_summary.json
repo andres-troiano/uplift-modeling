@@ -1,0 +1,91 @@
+{
+  "benchmark_e": 0.85,
+  "budgets": [
+    0.1,
+    0.2,
+    0.3
+  ],
+  "feature_cols": [
+    "f0",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11"
+  ],
+  "forbidden_excluded": [
+    "treatment",
+    "conversion",
+    "visit",
+    "exposure"
+  ],
+  "holdout_independence_note": "New holdout is independent of current model fitting and disjoint from the previously inspected Stage B evaluation sample. It is not claimed as completely untouched by all historical population-level exploration.",
+  "intersections": {
+    "stage_b_test_cap_new_holdout": 0,
+    "train_cap_new_holdout": 0,
+    "train_cap_stage_b_test": 0
+  },
+  "n_population": 13979592,
+  "new_holdout": {
+    "conversion_positives": 5828,
+    "conversion_positives_control": 559,
+    "conversion_positives_treat": 5269,
+    "conversion_rate": 0.002914,
+    "n": 2000000,
+    "n_control": 299213,
+    "n_treat": 1700787,
+    "name": "new_holdout_seed43",
+    "treatment_rate": 0.8503935,
+    "visit_positives": 93910,
+    "visit_positives_control": 11296,
+    "visit_positives_treat": 82614,
+    "visit_rate": 0.046955
+  },
+  "new_holdout_n": 2000000,
+  "new_holdout_seed": 43,
+  "outcomes": [
+    "conversion",
+    "visit"
+  ],
+  "parquet": "data/official/criteo-uplift-v2.1.official.parquet",
+  "sensitivity_provenance": "Stage B propensity sensitivity (reports/holdout_v1/sensitivity/) used only the original Stage B 2M holdout (seed 42 test). No additional row-level holdout to exclude.",
+  "stage_b_seed": 42,
+  "stage_b_test_excluded": {
+    "conversion_positives": 5823,
+    "conversion_positives_control": 580,
+    "conversion_positives_treat": 5243,
+    "conversion_rate": 0.0029115,
+    "n": 2000000,
+    "n_control": 299632,
+    "n_treat": 1700368,
+    "name": "stage_b_test_excluded",
+    "treatment_rate": 0.850184,
+    "visit_positives": 93618,
+    "visit_positives_control": 11352,
+    "visit_positives_treat": 82266,
+    "visit_rate": 0.046809
+  },
+  "stage_b_test_n": 2000000,
+  "train": {
+    "conversion_positives": 1405,
+    "conversion_positives_control": 138,
+    "conversion_positives_treat": 1267,
+    "conversion_rate": 0.00281,
+    "n": 500000,
+    "n_control": 75015,
+    "n_treat": 424985,
+    "name": "train_stage_b_reconstructed",
+    "treatment_rate": 0.84997,
+    "visit_positives": 23481,
+    "visit_positives_control": 2804,
+    "visit_positives_treat": 20677,
+    "visit_rate": 0.046962
+  },
+  "train_n": 500000
+}

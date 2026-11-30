@@ -1,0 +1,4 @@
+outcome,budget,order_ht,order_normalized,ranking_changed,best_ht,best_normalized
+visit,0.1,"['x_learner_linear', 'response_lgbm', 'response_logistic', 'x_learner_lgbm', 't_learner_lgbm', 't_learner_logistic']","['x_learner_linear', 'x_learner_lgbm', 'response_logistic', 't_learner_lgbm', 'response_lgbm', 't_learner_logistic']",True,x_learner_linear,x_learner_linear
+visit,0.2,"['response_lgbm', 'x_learner_linear', 'response_logistic', 't_learner_lgbm', 'x_learner_lgbm', 't_learner_logistic']","['response_lgbm', 'response_logistic', 'x_learner_linear', 't_learner_lgbm', 'x_learner_lgbm', 't_learner_logistic']",True,response_lgbm,response_lgbm
+visit,0.3,"['response_lgbm', 'response_logistic', 'x_learner_linear', 'x_learner_lgbm', 't_learner_lgbm', 't_learner_logistic']","['response_logistic', 'response_lgbm', 'x_learner_linear', 't_learner_lgbm', 't_learner_logistic', 'x_learner_lgbm']",True,response_lgbm,response_logistic

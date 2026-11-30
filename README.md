@@ -1,14 +1,19 @@
 # Causal Uplift Modeling on the Criteo Advertising Benchmark
 
-Measuring advertising **incrementality**—how many conversions would not have occurred without the campaign—is a different problem from predicting who is likely to convert. Response models rank users by \(P(Y=1 \mid X)\); uplift models estimate the **incremental treatment effect** \(E[Y(1)-Y(0) \mid X]\), which is the quantity needed to allocate a limited treatment budget to users who are most influenced by the intervention.
+Advertising teams often optimize for who is **likely to convert**. Under a limited treatment budget, the more relevant question is who is **incrementally influenced** by the intervention: users whose outcome would change because of treatment, not merely users with high baseline conversion risk.
 
-This repository implements a causal analysis pipeline on the public **CRITEO-UPLIFTv2.1** advertising uplift benchmark. Supported results are (1) a full-population **average treatment effect (ATE)** of randomized **treatment assignment** on conversion and visit, and (2) a **held-out targeting benchmark** comparing random, response, T-Learner, and corrected X-Learner policies under a fixed IPW evaluation protocol.
+This repository implements a causal analysis on the public **CRITEO-UPLIFTv2.1** uplift benchmark. It reports:
+
+1. A full-population **average treatment effect (ATE)** of randomized treatment **assignment** on conversion and visit.
+2. A held-out **budget-constrained targeting benchmark** comparing random allocation, conventional response modeling, and uplift meta-learners (T-Learner and X-Learner), each with linear and LightGBM base learners, under a fixed inverse-propensity evaluation protocol.
+
+Results are benchmark rankings on privacy-processed labels. They are **not** advertiser ROI, revenue, or exposure effects.
 
 ---
 
-## Dataset and experimental design
+## Dataset
 
-**Release:** [CRITEO-UPLIFTv2.1](https://huggingface.co/datasets/criteo/criteo-uplift) (Diemert et al., AdKDD 2018; v2 design discussed in [arXiv:2111.10106](https://arxiv.org/abs/2111.10106))
+**Release:** [CRITEO-UPLIFTv2.1](https://huggingface.co/datasets/criteo/criteo-uplift) (Diemert et al., AdKDD 2018; v2 design in [arXiv:2111.10106](https://arxiv.org/abs/2111.10106))
 
 | Attribute | Value |
 | --- | --- |
@@ -18,157 +23,197 @@ This repository implements a causal analysis pipeline on the public **CRITEO-UPL
 | Conversion rate | ≈ 0.292% |
 | Visit rate | ≈ 4.699% |
 | Outcomes | Binary `conversion`, `visit` |
-| Exposure | Binary `exposure` (actual ad exposure; distinct from assignment) |
+| Exposure | Binary `exposure` (effective ad delivery; distinct from assignment) |
 
-### Identification context
+The public file aggregates advertiser incrementality tests in which a random subset of users is withheld from targeting. In v2, tests are rebalanced toward a common global treatment ratio. The intended public estimand is a **benchmark assignment effect** on the released distribution—not original live-campaign ATEs.
 
-The public file aggregates several advertiser incrementality tests in which a random subset of users is withheld from targeting. In v2, tests are **rebalanced to a common global treatment ratio** so that rows are closer to draws from a shared \(P_{X,Y,T}\). The intended public estimand is therefore a **benchmark assignment effect**, not the original advertisers’ live campaign ATEs.
+**Assignment vs exposure.** `treatment` records randomized eligibility / assignment. `exposure` records whether advertising was effectively delivered. Analyses here use **assignment → outcome** (intent-to-treat style on the released labels).
 
-**Assignment vs exposure.** `treatment` records randomized eligibility / assignment. `exposure` records whether advertising was effectively delivered. Analyses in this project that report ATE use **assignment → outcome** (intent-to-treat style on the released labels).
+**Privacy processing.** Labels were subjected to non-uniform negative sampling, so original absolute advertiser incrementality cannot be recovered. Reported effects support method comparison on the released distribution; they are not dollar ROI.
 
-**Privacy processing.** Labels were subjected to **non-uniform negative sampling** so that original absolute incrementality cannot be recovered. Reported effects are meaningful for method benchmarking on the released distribution; they are **not** advertiser ROI and are **not** exposure effects.
-
-### Data preparation
-
-Official compressed CSV is obtained from Hugging Face (`criteo-research-uplift-v2.1.csv.gz`), converted to Parquet without row filtering or deduplication, and stored locally under `data/official/` (gitignored). Aggregate provenance and baselines used for the results below are stored under `docs/stage_a_v1/`. Raw user-level files are not committed.
+Official CSV is obtained from Hugging Face, converted to Parquet without row filtering or deduplication, and stored locally under `data/official/` (gitignored). Aggregate baselines live under `docs/stage_a_v1/` and `reports/stage_a_v1/`.
 
 ---
 
-## Methodology
+## Average treatment effect
 
-| Component | Status |
-| --- | --- |
-| Full-data difference-in-means ATE on official v2.1 | **Supported** |
-| Constant-propensity IPW sanity check (\(e = N_t/N\)) | **Supported** as algebraic check only |
-| Holdout targeting: random / response / T- / X-Learner | **Supported** (`reports/holdout_v1/`) |
-| EDA / covariate balance diagnostics | Implemented (exploratory) |
-| Logistic adjustment, estimated propensity, IPW, matching | Implemented (exploratory; not re-run as supported results on the official full file) |
-| Bin-wise CATE / heterogeneity | Implemented (exploratory) |
-| Legacy in-sample uplift CLI (`pipeline.py` / `uplift.py`) | Prototype only (not the supported holdout result) |
-
-### Supported causal baseline
-
-Under randomized assignment in the released design, the population ATE is identified by the difference in mean outcomes between assigned and control units. Standard errors use a Wald interval under individual-level Bernoulli sampling variance for binary outcomes (same construction as the project’s difference-in-means helper).
-
-With known constant propensity equal to the empirical treatment share, Horvitz–Thompson IPW coincides with difference-in-means; agreement is used only as an implementation check, not as separate causal evidence.
-
-### Supported holdout targeting protocol
-
-On a disjoint 500k / 2M train–test draw from the official file (seed 42; features `f0`–`f11` only), policies are ranked and evaluated with IPW pseudo-outcomes at documented propensity \(e=0.85\):
-
-\[
-Z_i = \frac{T_i Y_i}{e} - \frac{(1-T_i) Y_i}{1-e}, \qquad
-G(\pi_k)=\frac1n\sum_i \pi_k(X_i) Z_i.
-\]
-
-Budgets \(k\in\{0.1,0.2,0.3\}\). X-Learner uses the canonical blend \(\tau=e\tau_0+(1-e)\tau_1\). Paired 95% CIs use per-observation contributions \((\pi_a-\pi_b)Z\) (vs random: \(kZ\)) and are **conditional on fitted models and realized masks**; they are pointwise and not multiplicity-adjusted. Non-significance does not imply equivalence. Area-vs-random is descriptive unless uncertainty for area differences is estimated.
-
-**Propensity note.** The public file’s marginal assignment rate is ≈85%, but score-selected top strata show **higher empirical treatment prevalence** (often \(z\gg 3\) vs Bernoulli 0.85). Primary metrics still use HT with constant \(e=0.85\). A descriptive sensitivity using \(k\times\) within-selection difference-in-means leaves **policy rankings unchanged** (`reports/holdout_v1/sensitivity/`); it does not prove absence of residual \(T\)–\(X\) dependence inside those strata.
-
-### Exploratory components
-
-Balance checks, regression adjustment, estimated-propensity IPW/matching, and the legacy in-sample uplift path under `pipeline.py` remain exploratory. They should not be read as production targeting evidence.
-
----
-
-## Results
-
-Primary estimand: **benchmark-scale average effect of treatment assignment** on the privacy-processed outcomes in CRITEO-UPLIFTv2.1 (\(N = 13{,}979{,}592\); \(N_t = 11{,}882{,}655\), \(N_c = 2{,}096{,}937\)).
+Under randomized assignment in the released design, the population ATE is identified by the difference in mean outcomes between assigned and control units. Standard errors use a Wald interval under individual-level Bernoulli sampling for binary outcomes.
 
 | Outcome | Treatment rate | Control rate | Absolute effect | Relative lift | 95% CI (pp) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Conversion | 0.308946% | 0.193759% | +0.115187 pp | +59.45% | [0.10845, 0.12192] |
 | Visit | 4.85434% | 3.82010% | +1.03424 pp | +27.07% | [1.00556, 1.06292] |
 
+\(N = 13{,}979{,}592\) (\(N_t = 11{,}882{,}655\), \(N_c = 2{,}096{,}937\)).
+
+These are assignment effects on privacy-processed labels. Confidence intervals assume independent rows and a normal approximation; they do not recover original multi-test clustering beyond what v2 rebalancing already encodes in the public file.
+
 Artifacts: `docs/stage_a_v1/baseline_results.csv`, `conversion_baseline.json`, `visit_baseline.json`.
 
-**Interpretation.** These are assignment effects on the released benchmark distribution. They are not original advertiser campaign incrementality, not exposure effects, and not dollar ROI (cost and revenue are unavailable).
+---
 
-**Interval assumptions.** Confidence intervals assume independent individual-level sampling with binary outcomes and use a normal approximation (Wald). They do not account for unreleased multi-test clustering structure beyond what the v2 rebalancing already encodes in the public file.
+## Heterogeneous effects and targeting policies
 
-### Held-out targeting (verified)
+When the treatment budget is constrained, ranking by predicted conversion probability can differ from ranking by estimated conditional average treatment effect (CATE). The project evaluates seven policies:
 
-Same official population; train 500,000 / test 2,000,000; budgets 10–30%. Metric: incremental outcomes **per eligible user** under IPW (\(e=0.85\)).
+| Policy | Score | Base learners |
+| --- | --- | --- |
+| Random | Analytical baseline | — |
+| Response — Logistic | \(\mu_1(x)=P(Y=1\mid X=x,T=1)\) | Logistic Regression |
+| T-Learner — Logistic | \(\tau(x)=\mu_1(x)-\mu_0(x)\) | Logistic Regression |
+| X-Learner — Linear | \(\tau(x)=e\,\tau_0(x)+(1-e)\,\tau_1(x)\) | Logistic + Ridge |
+| Response — LightGBM | \(\mu_1(x)\) | LGBMClassifier |
+| T-Learner — LightGBM | \(\mu_1(x)-\mu_0(x)\) | LGBMClassifier |
+| X-Learner — LightGBM | same blend as above | LGBMClassifier + LGBMRegressor |
 
-| Outcome @ 20% budget | Best policy | \(G\) per eligible | Gain vs random | vs response |
-| --- | --- | ---: | ---: | --- |
-| Conversion | Response (\(\mu_1\)) | 0.001065 | +0.000835 (sig.) | — |
-| Conversion | X-Learner | 0.001027 | +0.000797 (sig.) | −0.000038 (response better) |
-| Conversion | T-Learner | 0.000954 | +0.000724 (sig.) | −0.000111 (response better) |
-| Visit | X-Learner | 0.009743 | +0.007632 (sig.) | +0.000179 (n.s.) |
-| Visit | Response (\(\mu_1\)) | 0.009564 | +0.007453 (sig.) | — |
-| Visit | T-Learner | 0.008328 | +0.006218 (sig.) | −0.001235 (response better) |
+**Response modeling** ranks by the predicted treated outcome. **T-Learner** fits separate outcome models on treated and control units. **X-Learner** reuses those outcome models, regresses imputed pseudo-effects \(D_1=Y_1-\mu_0(X_1)\) and \(D_0=\mu_1(X_0)-Y_0\), and blends with documented propensity \(e=0.85\):
 
-Artifacts: `reports/holdout_v1/`; narrative: `docs/stage_b_holdout_report.md`.
+\[
+\tau(x)=e\,\tau_0(x)+(1-e)\,\tau_1(x).
+\]
 
-**Interpretation.** All scored policies beat random. On conversion, logistic uplift learners do **not** beat response modeling. On visit, X-Learner leads on point estimates / area-vs-random; the X−response gap is significant at 10% but not at 20–30% (non-significance ≠ equivalence). These are **benchmark ranking** results on privacy-processed labels under a fixed evaluation protocol—not revenue/ROI, and not a claim that constant \(e(x)=0.85\) holds inside score-selected segments. Use `scripts/stage_b_holdout_benchmark.py` / `src/estimation/holdout.py` for the validated protocol—not the legacy in-sample `pipeline.py` / `uplift.py` path.
+Linear configurations use Logistic Regression (`max_iter=1000`, `lbfgs`) and Ridge (\(\alpha=1\)). LightGBM uses a fixed moderate configuration (`n_estimators=200`, `learning_rate=0.05`, `num_leaves=15`, `min_child_samples=200`, `reg_lambda=5`, `lightgbm==4.6.0`) with no hyperparameter search, class weights, or holdout-based early stopping.
+
+Comparing linear and nonlinear families tests whether limited representational capacity of logistic/Ridge learners was the main reason uplift underperformed response modeling in a preliminary linear-only experiment. The comparison does **not** isolate capacity from other model-family differences. For LightGBM, both X-Learner stages are nonlinear, so performance gaps cannot be attributed to either stage alone.
 
 ---
 
-## From causal estimation to targeting
+## Experimental design
 
-When treatment is budget-constrained, ranking by estimated CATE can differ from ranking by conversion propensity. The supported holdout comparison evaluates exactly:
+**Principal comparison** (seven policies on one shared holdout):
 
-1. **Random** allocation (analytical expectation)  
-2. **Response** modeling (\(P(Y=1 \mid X, T=1)\))  
-3. **T-Learner**  
-4. **X-Learner** (corrected blend)
+| Item | Value |
+| --- | --- |
+| Population | Official 13,979,592-row Parquet |
+| Training set | 500,000 rows (seed 42) |
+| Evaluation holdout | 2,000,000 rows (seed 43), disjoint from train and from a preliminary 2M evaluation sample |
+| Features | `f0`–`f11` only (`treatment`, `exposure`, outcomes excluded) |
+| Outcomes | `conversion` and `visit`, evaluated independently |
+| Budgets | 10%, 20%, 30% |
+| Primary metric | Horvitz–Thompson IPW with constant \(e=0.85\) |
+| Tie-breaking | Descending score; row index only for ties |
 
-On this benchmark and base-learner setup, beating random is necessary but not sufficient: a response baseline is the relevant competitor.
+\[
+Z_i=\frac{T_i Y_i}{e}-\frac{(1-T_i)Y_i}{1-e},\qquad
+G(\pi_k)=\frac1n\sum_i \pi_k(X_i)\,Z_i.
+\]
 
----
+Analytical random value at budget \(k\) is \(k\cdot\overline{Z}\). Policies are compared at equal selected-set sizes. Cumulative incremental-value curves and **incrementality capture** \(C(k)=G(k)/G(1)\) summarize how much of the estimated full-population incrementality is obtained under restricted budgets (benchmark IPW scale; not advertiser ROI). Values are not clipped to \([0,1]\).
 
-## Repository architecture
+Paired 95% CIs use per-observation contributions \((\pi_a-\pi_b)Z\) (vs random: \(kZ\)). Intervals are **conditional on fitted models and realized selection masks**, pointwise, and not multiplicity-adjusted. Non-significance does not imply equivalence. Area-vs-random rankings are descriptive.
 
-```
-├── data/
-│   ├── official/          # Local official gz + clean Parquet (gitignored binaries)
-│   └── historical/        # Preserved legacy local artifacts (gitignored binaries)
-├── docs/
-│   ├── stage_a_v1/        # Supported aggregate ATE + provenance
-│   └── stage_b_holdout_report.md
-├── notebooks/             # Exploratory EDA notebook
-├── reports/
-│   └── holdout_v1/        # Supported holdout targeting aggregates + figures
-├── scripts/
-│   ├── stage_a_recover_and_baseline.py
-│   └── stage_b_holdout_benchmark.py
-├── src/estimation/
-│   └── holdout.py         # Stage B learners, IPW metrics, CIs
-├── tests/
-│   └── test_stage_b_correctness.py
-├── pipeline.py            # Multi-step exploratory CLI (paths / eval not fully aligned)
-├── pyproject.toml
-├── uv.lock
-├── .python-version
-└── README.md
-```
+**Propensity sensitivity (descriptive).** Marginal treatment prevalence is ≈85%, but score-selected strata show higher empirical treatment rates. Primary metrics remain HT with \(e=0.85\). A normalized alternative \(G=k\cdot\mathrm{DIM}_{\mathrm{selected}}\) is reported for sensitivity; it does not prove absence of residual \(T\)–\(X\) dependence and does not by itself remove confounding.
 
-**Supported:** Stage A baseline script + `docs/stage_a_v1/`; Stage B holdout script + `reports/holdout_v1/`.
+A preliminary linear-only holdout (same train seed; separate 2M evaluation sample) motivated the nonlinear comparison. Metrics from different holdouts are not paired.
 
-**Exploratory:** `pipeline.py` and legacy modules beyond the supported protocols.
+Artifacts: `reports/holdout_nonlinear_v1/` (principal); preliminary linear run in `reports/holdout_v1/`.
 
 ---
 
-## Reproducibility and usage
+## Experimental results
 
-### Environment (uv)
+Primary numbers below are **point estimates** of HT policy value on the seven-policy holdout. “Supported” refers to paired HT contrasts whose 95% CIs exclude zero under the assumptions above. Normalized comparisons are **descriptive**.
 
-Dependencies are managed with [`uv`](https://github.com/astral-sh/uv) via `pyproject.toml` + `uv.lock`. The project is **not** installed as a package (`tool.uv.package = false`). A single project-local `.venv` (gitignored) is shared by all experiments.
+### Conversion @ 20% budget (HT, \(e=0.85\))
+
+| Policy | \(G\) per eligible | Gain vs random |
+| --- | ---: | ---: |
+| Response — LightGBM | **0.001152** | +0.000905 (supported) |
+| X-Learner — Linear | 0.001117 | +0.000870 (supported) |
+| Response — Logistic | 0.001109 | +0.000861 (supported) |
+| T-Learner — Logistic | 0.000970 | +0.000723 (supported) |
+| X-Learner — LightGBM | 0.000925 | +0.000678 (supported) |
+| T-Learner — LightGBM | 0.000863 | +0.000616 (supported) |
+| Random | 0.000247 | — |
+
+At 20%, Response–LightGBM captures about 93% of estimated full-population IPW incrementality (\(C(0.2)\approx0.93\)); random would capture 20% by construction.
+
+**Supported family / strategy contrasts (conversion, 20%):**
+
+- Response LightGBM beats Response Logistic.
+- Within LightGBM, response beats both T- and X-Learners.
+- LightGBM T- and X-Learners are worse than their linear counterparts.
+- X vs T within LightGBM is inconclusive.
+
+### Visit @ 20% budget (HT, \(e=0.85\))
+
+| Policy | \(G\) per eligible | Gain vs random |
+| --- | ---: | ---: |
+| Response — LightGBM | **0.010192** | +0.008003 (supported) |
+| X-Learner — Linear | 0.010041 | +0.007852 (supported) |
+| Response — Logistic | 0.009944 | +0.007755 (supported) |
+| T-Learner — LightGBM | 0.009265 | +0.007076 (supported) |
+| X-Learner — LightGBM | 0.009188 | +0.006999 (supported) |
+| T-Learner — Logistic | 0.008556 | +0.006367 (supported) |
+| Random | 0.002189 | — |
+
+**Supported family / strategy contrasts (visit, 20%):**
+
+- Response LightGBM beats Response Logistic; T-Learner LightGBM beats T-Learner Logistic.
+- X-Learner LightGBM is worse than the linear X-Learner.
+- Within LightGBM, response beats both uplift learners; X vs T is inconclusive.
+
+### Cross-cutting findings
+
+- All scored policies beat analytical random targeting on both outcomes at 10–30%.
+- Conventional response modeling remains highly competitive; beating random is not enough to justify uplift over a strong response baseline.
+- LightGBM **improves response modeling** but does **not systematically improve** uplift-based targeting under the frozen configurations.
+- The nonlinear X-Learner **underperforms** its linear counterpart on both outcomes.
+- Absolute HT gains shrink under the normalized estimator; qualitative rankings are largely stable, with some mid-rank reordering (descriptive only).
+
+No policy is claimed to be universally superior. Results are specific to this benchmark, split, and fixed model configurations.
+
+**Principal figures**
+
+- [`reports/holdout_nonlinear_v1/conversion/fig_cumulative_incremental.png`](reports/holdout_nonlinear_v1/conversion/fig_cumulative_incremental.png)
+- [`reports/holdout_nonlinear_v1/conversion/fig_contrasts_family_budget20.png`](reports/holdout_nonlinear_v1/conversion/fig_contrasts_family_budget20.png)
+- [`reports/holdout_nonlinear_v1/conversion/fig_contrasts_lgbm_strategy_budget20.png`](reports/holdout_nonlinear_v1/conversion/fig_contrasts_lgbm_strategy_budget20.png)
+- [`reports/holdout_nonlinear_v1/visit/fig_cumulative_incremental.png`](reports/holdout_nonlinear_v1/visit/fig_cumulative_incremental.png)
+- [`reports/holdout_nonlinear_v1/visit/fig_contrasts_family_budget20.png`](reports/holdout_nonlinear_v1/visit/fig_contrasts_family_budget20.png)
+- [`reports/holdout_nonlinear_v1/conversion/fig_incrementality_capture.png`](reports/holdout_nonlinear_v1/conversion/fig_incrementality_capture.png)
+
+Narrative reports: `docs/stage_b1_nonlinear_benchmark_report.md` (principal), `docs/stage_b_holdout_report.md` (preliminary linear).
+
+---
+
+## Methodological limitations
+
+- **Benchmark-scale estimand.** Effects are on privacy-processed labels under assignment; not exposure effects, campaign ROI, or revenue.
+- **Propensity.** Marginal treatment rate ≈85%, but score-selected strata show \(e_{\mathrm{emp}}>0.85\). Constant conditional propensity \(e(x)=0.85\) is **not** established. HT with fixed \(e\) remains the primary continuity metric.
+- **Normalized sensitivity.** \(k\cdot\mathrm{DIM}_{\mathrm{selected}}\) is descriptive. It does not resolve confounding if treatment remains associated with features inside the selected set, and statistical uncertainty for those contrasts was not re-derived.
+- **Rare conversions.** Control-arm positives in the 500k training sample are scarce (\(\approx 138\)), which limits CATE estimation for conversion.
+- **Fixed learners.** No hyperparameter optimization, cross-fitting, or class rebalancing. LightGBM vs linear differences confound capacity with other model-family properties.
+- **Uncertainty.** Paired CIs omit training/refitting variability; they are pointwise and unadjusted for multiple comparisons. They do not account for bias from misspecified identification assumptions.
+- **Capture curves.** \(C(k)\) is estimated full-population IPW incrementality under the protocol—not realized advertiser impact.
+
+---
+
+## Future work
+
+Completed work stops at the validated ATE baseline and the seven-policy holdout benchmark above. Scientifically motivated extensions (not implemented here) include:
+
+- Conditional propensity estimation and doubly robust policy evaluation
+- Alternative CATE estimators (e.g., R-/DR-learners, causal forests)
+- Sample-efficiency / learning-curve analysis under rare outcomes
+- Principled regularization and tuning without leaking the evaluation holdout
+- Prospective randomized evaluation of selected targeting policies
+
+---
+
+## Reproducibility
+
+### Environment
+
+Dependencies are managed with [`uv`](https://github.com/astral-sh/uv) (`pyproject.toml` + `uv.lock`; `tool.uv.package = false`). Python **3.12**; single project-local `.venv`.
 
 ```bash
-# Create / refresh the locked environment (Python 3.12)
 uv sync --locked
-
-# Optional: activate for interactive shells / notebooks
-source .venv/bin/activate
+source .venv/bin/activate   # optional
 ```
 
-Pinned direct dependencies (from the former `requirements.txt`): `pandas==2.3.3`, `pyarrow==14.0`, `numpy==1.26`, `matplotlib==3.8`, `seaborn==0.13.2`, `requests==2.31`, `tqdm==4.66`, `ipykernel==6.29`, `scipy==1.15.3`, `graphviz==0.20.1`, `scikit-learn==1.7.2`, `statsmodels==0.14.5`.
+Pinned stack includes `pandas==2.3.3`, `pyarrow==14.0`, `numpy==1.26`, `scikit-learn==1.7.2`, `lightgbm==4.6.0`, `matplotlib==3.8`, `scipy==1.15.3`, and related packages in the lockfile.
 
-The supported Stage A baseline was originally computed on **Python 3.9.6** with the subset `pandas` / `pyarrow` / `numpy` / `requests` / `tqdm`. The same pins remain in the lockfile; the shared environment now uses **Python 3.12** so the full exploratory stack (notably SciPy / scikit-learn) can coexist.
-
-### Supported baseline (verified)
+### Data preparation and population ATE
 
 ```bash
 uv sync --locked
@@ -177,51 +222,74 @@ mkdir -p data/official
 curl -L --fail -o data/official/criteo-research-uplift-v2.1.csv.gz \
   "https://huggingface.co/datasets/criteo/criteo-uplift/resolve/main/criteo-research-uplift-v2.1.csv.gz"
 
-# Optional integrity check (expected SHA256):
+# Expected SHA256:
 # 2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc
 shasum -a 256 data/official/criteo-research-uplift-v2.1.csv.gz
 
 uv run --locked python scripts/stage_a_recover_and_baseline.py
 ```
 
-The script writes a clean Parquet under `data/official/` and recomputes aggregate ATE outputs (default script output directory: `reports/stage_a_v1/`). The numerical results reported above match the aggregates in `docs/stage_a_v1/`.
-
-### Supported holdout benchmark (verified)
+### Targeting benchmark (principal)
 
 ```bash
 uv sync --locked
-uv run --locked python -m unittest tests.test_stage_b_correctness -v
-uv run --locked python scripts/stage_b_holdout_benchmark.py
+uv run --locked python -m unittest tests.test_stage_b_correctness tests.test_stage_b1_correctness -v
+uv run --locked python scripts/stage_b1_nonlinear_benchmark.py
 ```
 
-Writes aggregates and figures under `reports/holdout_v1/` (does not overwrite Stage A artifacts).
+Writes aggregates and figures under `reports/holdout_nonlinear_v1/`.
 
-Do **not** commit raw CSV/Parquet user-level files or row-level scores.
+### Preliminary linear holdout (optional)
 
----
+```bash
+uv run --locked python scripts/stage_b_holdout_benchmark.py
+# optional descriptive sensitivity:
+uv run --locked python scripts/stage_b_propensity_sensitivity.py
+```
 
-## Limitations and future work
+Do **not** commit raw user-level CSV/Parquet files or row-level scores.
 
-- Absolute effects are **benchmark-specific** and distorted by privacy sampling; they are not live-campaign ROI.
-- Conversions are rare and the design is treatment-heavy (~85% assigned), which affects precision and modeling difficulty.
-- Supported uplift comparison uses fixed logistic/Ridge learners without hyperparameter tuning or cross-fitting.
-- Policy-difference CIs are conditional on fitted models (no training variability), pointwise, and not multiplicity-adjusted; non-significance ≠ equivalence.
-- Score-selected subgroups can deviate from the marginal 85% treatment rate; HT with \(e=0.85\) then differs from within-selection DIM (rankings are robust in the sensitivity check).
-- Cost and revenue data needed for monetary ROI are unavailable in the public release.
+### Repository structure
 
-**Possible extensions** (out of scope for the supported results): stronger base learners, estimated propensity, cross-fitting, and richer uncertainty—without treating absolute benchmark ATEs as advertiser business truth.
+```
+├── data/official/                 # Local gz + Parquet (gitignored binaries)
+├── docs/
+│   ├── stage_a_v1/                # Aggregate ATE + provenance
+│   ├── stage_b_holdout_report.md  # Preliminary linear holdout narrative
+│   └── stage_b1_nonlinear_benchmark_report.md
+├── reports/
+│   ├── stage_a_v1/
+│   ├── holdout_v1/                # Preliminary linear aggregates + sensitivity
+│   └── holdout_nonlinear_v1/      # Principal seven-policy aggregates + figures
+├── scripts/
+│   ├── stage_a_recover_and_baseline.py
+│   ├── stage_b_holdout_benchmark.py
+│   ├── stage_b_propensity_sensitivity.py
+│   └── stage_b1_nonlinear_benchmark.py
+├── src/estimation/holdout.py      # Splits, learners, IPW metrics, CIs
+├── tests/
+│   ├── test_stage_b_correctness.py
+│   └── test_stage_b1_correctness.py
+├── pipeline.py                    # Exploratory CLI (not the supported holdout path)
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
+
+**Supported:** population ATE scripts/artifacts; seven-policy holdout (`scripts/stage_b1_nonlinear_benchmark.py`, `reports/holdout_nonlinear_v1/`).  
+**Exploratory:** `pipeline.py` and legacy modules beyond the validated protocols.
 
 ---
 
 ## References
 
-1. Diemert, E., Betlei, A., Renaudin, C., & Amini, M.-R. (2018). *A Large Scale Benchmark for Uplift Modeling*. AdKDD 2018 Workshop (in conjunction with KDD 2018). [PDF](http://papers.adkdd.org/2018/papers/adkdd18-diemert-large-scale.pdf)
+1. Diemert, E., Betlei, A., Renaudin, C., & Amini, M.-R. (2018). *A Large Scale Benchmark for Uplift Modeling*. AdKDD 2018. [PDF](http://papers.adkdd.org/2018/papers/adkdd18-diemert-large-scale.pdf)
 
-2. Diemert, E., et al. (2021). *A Large Scale Benchmark for Individual Treatment Effect Prediction and Uplift Modeling*. [arXiv:2111.10106](https://arxiv.org/abs/2111.10106) (CRITEO-UPLIFTv2 design and evaluation discussion).
+2. Diemert, E., et al. (2021). *A Large Scale Benchmark for Individual Treatment Effect Prediction and Uplift Modeling*. [arXiv:2111.10106](https://arxiv.org/abs/2111.10106)
 
-3. Dataset card: [Hugging Face — `criteo/criteo-uplift`](https://huggingface.co/datasets/criteo/criteo-uplift)
+3. Dataset: [Hugging Face — `criteo/criteo-uplift`](https://huggingface.co/datasets/criteo/criteo-uplift)
 
-4. Künzel, S. R., Sekhon, J. S., Bickel, P. J., & Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. *Proceedings of the National Academy of Sciences*, 116(10), 4156–4165. [doi:10.1073/pnas.1804597116](https://doi.org/10.1073/pnas.1804597116)
+4. Künzel, S. R., Sekhon, J. S., Bickel, P. J., & Yu, B. (2019). Metalearners for estimating heterogeneous treatment effects using machine learning. *PNAS*, 116(10), 4156–4165. [doi:10.1073/pnas.1804597116](https://doi.org/10.1073/pnas.1804597116)
 
 ```bibtex
 @inproceedings{Diemert2018,

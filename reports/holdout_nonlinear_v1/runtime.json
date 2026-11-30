@@ -1,0 +1,15 @@
+{
+  "per_outcome": {
+    "conversion": {
+      "evaluation": 23.416047874998185,
+      "total": 39.00554008399922,
+      "train_and_infer": 14.640910875001282
+    },
+    "visit": {
+      "evaluation": 25.275051709002582,
+      "total": 45.61787454200385,
+      "train_and_infer": 19.636402292002458
+    }
+  },
+  "total_seconds": 87.87732512500224
+}

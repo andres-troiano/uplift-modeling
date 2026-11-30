@@ -1,0 +1,77 @@
+{
+  "frozen_before_new_holdout_metrics": true,
+  "lightgbm_version": "4.6.0",
+  "models": {
+    "lgbm": {
+      "classifier_objective": "binary",
+      "fixed_params": {
+        "deterministic": true,
+        "force_row_wise": true,
+        "learning_rate": 0.05,
+        "min_child_samples": 200,
+        "n_estimators": 200,
+        "n_jobs": 4,
+        "num_leaves": 15,
+        "random_state": 42,
+        "reg_lambda": 5.0,
+        "verbosity": -1
+      },
+      "regressor_objective": "regression (squared error)",
+      "response": "LGBMClassifier mu1",
+      "t_learner": "LGBMClassifier mu1-mu0",
+      "x_learner": "LGBMClassifier stage-1 + LGBMRegressor stage-2; tau=e*tau0+(1-e)*tau1; both stages nonlinear \u2014 no stage ablation"
+    },
+    "linear": {
+      "response": "LogisticRegression mu1",
+      "t_learner": "LogisticRegression mu1-mu0",
+      "x_learner": "Logistic stage-1 + Ridge(alpha=1) stage-2; tau=e*tau0+(1-e)*tau1"
+    }
+  },
+  "no_class_weights": true,
+  "no_early_stopping_on_holdout": true,
+  "no_hpo": true,
+  "protocol": {
+    "budgets": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "dataset": "data/official/criteo-uplift-v2.1.official.parquet",
+    "e": 0.85,
+    "excluded_from_new_holdout": [
+      "Stage B train (500k, seed 42)",
+      "Stage B test (2M, seed 42)"
+    ],
+    "features": [
+      "f0",
+      "f1",
+      "f2",
+      "f3",
+      "f4",
+      "f5",
+      "f6",
+      "f7",
+      "f8",
+      "f9",
+      "f10",
+      "f11"
+    ],
+    "n_population": 13979592,
+    "new_holdout": "2M uniform without replacement, seed=43, from remaining rows",
+    "policies": [
+      "random_analytical",
+      "response_logistic",
+      "t_learner_logistic",
+      "x_learner_linear",
+      "response_lgbm",
+      "t_learner_lgbm",
+      "x_learner_lgbm"
+    ],
+    "primary_estimator": "HT IPW with e=0.85",
+    "sensitivity_estimator": "normalized k * DIM_selected (descriptive)",
+    "sensitivity_rows_excluded": "none beyond Stage B train/test (sensitivity used Stage B test only)",
+    "tie_breaking": "np.lexsort((row_index, -scores))",
+    "train": "exact Stage B reconstruction via make_disjoint_split(seed=42, n=500000)",
+    "uncertainty": "Paired normal CI on mean((\u03c0_a-\u03c0_b)Z), conditional on fitted models and realized selection masks; excludes training variability; pointwise; not multiplicity-adjusted; non-significance \u2260 equivalence."
+  }
+}
