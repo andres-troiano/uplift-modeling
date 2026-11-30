@@ -12,7 +12,6 @@ venv/
 ENV/
 env/
 .env
-.python-version
 
 # Packaging / build
 build/

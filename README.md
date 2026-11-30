@@ -107,7 +107,9 @@ Prototype T-/X-Learner code is in the repository. **Independent holdout evaluati
 │   ├── eda/               # Balance diagnostics & plotting
 │   └── estimation/        # Baseline, propensity, heterogeneity, uplift
 ├── pipeline.py            # Multi-step exploratory CLI (paths / eval not fully aligned)
-├── requirements.txt
+├── pyproject.toml         # Canonical dependency pins (uv, non-packaged)
+├── uv.lock                # Locked transitive dependency graph
+├── .python-version        # 3.12
 └── README.md
 ```
 
@@ -119,18 +121,26 @@ Prototype T-/X-Learner code is in the repository. **Independent holdout evaluati
 
 ## Reproducibility and usage
 
-### Supported baseline (verified)
+### Environment (uv)
 
-The causal baseline was computed with a **project-local** virtualenv on **Python 3.9.6** using:
-
-`pandas==2.3.3`, `pyarrow==14.0`, `numpy==1.26`, `requests==2.31`, `tqdm==4.66`
-
-With [`uv`](https://github.com/astral-sh/uv) available:
+Dependencies are managed with [`uv`](https://github.com/astral-sh/uv) via `pyproject.toml` + `uv.lock`. The project is **not** installed as a package (`tool.uv.package = false`). A single project-local `.venv` (gitignored) is shared by all experiments.
 
 ```bash
-uv venv .venv --python 3.9
+# Create / refresh the locked environment (Python 3.12)
+uv sync --locked
+
+# Optional: activate for interactive shells / notebooks
 source .venv/bin/activate
-uv pip install pandas==2.3.3 pyarrow==14.0 numpy==1.26 requests==2.31 tqdm==4.66
+```
+
+Pinned direct dependencies (from the former `requirements.txt`): `pandas==2.3.3`, `pyarrow==14.0`, `numpy==1.26`, `matplotlib==3.8`, `seaborn==0.13.2`, `requests==2.31`, `tqdm==4.66`, `ipykernel==6.29`, `scipy==1.15.3`, `graphviz==0.20.1`, `scikit-learn==1.7.2`, `statsmodels==0.14.5`.
+
+The supported Stage A baseline was originally computed on **Python 3.9.6** with the subset `pandas` / `pyarrow` / `numpy` / `requests` / `tqdm`. The same pins remain in the lockfile; the shared environment now uses **Python 3.12** so the full exploratory stack (notably SciPy / scikit-learn) can coexist.
+
+### Supported baseline (verified)
+
+```bash
+uv sync --locked
 
 mkdir -p data/official
 curl -L --fail -o data/official/criteo-research-uplift-v2.1.csv.gz \
@@ -140,16 +150,12 @@ curl -L --fail -o data/official/criteo-research-uplift-v2.1.csv.gz \
 # 2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc
 shasum -a 256 data/official/criteo-research-uplift-v2.1.csv.gz
 
-python scripts/stage_a_recover_and_baseline.py
+uv run python scripts/stage_a_recover_and_baseline.py
 ```
 
 The script writes a clean Parquet under `data/official/` and recomputes aggregate ATE outputs (default script output directory: `reports/stage_a_v1/`). The numerical results reported above match the aggregates in `docs/stage_a_v1/`.
 
 Do **not** commit raw CSV/Parquet user-level files.
-
-### Full project dependencies
-
-`requirements.txt` lists a broader stack (visualization, scikit-learn, statsmodels, etc.) used by exploratory modules. That full pin set is **not** required for the supported baseline and may need a newer Python than 3.9 for some packages (e.g. recent SciPy). Prefer `uv` to create an isolated environment when extending beyond the baseline workflow.
 
 ---
 
